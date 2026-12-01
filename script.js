@@ -179,10 +179,11 @@
       const r = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(5000) });
       const d = await r.json();
       if (d.success && Number.isFinite(d.latitude) && Number.isFinite(d.longitude))
-        return [d.latitude, d.longitude, d.city || d.region || 'Your area', d.country || '', null,
-          (d.timezone && d.timezone.id) || Intl.DateTimeFormat().resolvedOptions().timeZone];
+        return Object.assign([d.latitude, d.longitude, d.city || d.region || 'Your area', d.country || '', null,
+          (d.timezone && d.timezone.id) || Intl.DateTimeFormat().resolvedOptions().timeZone], { source: 'ip (ipwho.is)' });
     } catch (e) { /* blocked, offline or rate limited: fall back */ }
-    return zoneGuess();
+    const g = zoneGuess();
+    return g && Object.assign(g, { source: 'time zone guess' });
   };
 
   /* during the opening, labels light up as the wave reaches each city (only ones not reached yet) */
@@ -347,7 +348,11 @@
   const now0 = performance.now();
   t0 = still ? -Infinity : now0 + W_DELAY;
   if (!build()) return;
-  locate().then((v) => { if (v) { visitor = v; placePins(); dirty = true; if (still) draw(performance.now()); } });
+  locate().then((v) => {
+    if (!v) { console.log('[map] visitor location: unknown (IP lookup failed and time zone not recognised)'); return; }
+    console.log('[map] visitor location:', { city: v[2], country: v[3] || '(unknown)', lat: v[0], lon: v[1], timeZone: v[5], source: v.source });
+    visitor = v; placePins(); dirty = true; if (still) draw(performance.now());
+  });
   addEventListener('pointermove', (e) => {
     mouse.x = e.clientX; mouse.y = e.clientY; dirty = true;
     lock = e.target.closest('#card') ? null : pinAt(mouse.x, mouse.y);
