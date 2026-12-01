@@ -120,23 +120,69 @@
     const o = nearest(...ORIGIN) || pts[0];
     let maxD = 1; for (const p of pts) maxD = Math.max(maxD, Math.hypot(p.hx - o.hx, p.hy - o.hy));
     for (const p of pts) p.t = Math.hypot(p.hx - o.hx, p.hy - o.hy) / maxD * W_SPREAD + p.g * W_JIT; /* scattered front */
-    /* pins: pill beside the pin head, right side preferred; if no pill fits, marker only (side 0);
-       skip any that would still overlap or leave the screen */
-    pins = []; ctx.font = PIN_FONT;
-    for (const c of FAMOUS) {
-      const [lat, lon, name, country] = c;
-      const p = nearest(lat, lon); if (!p || noLabel(lat, lon)) continue;
-      const text = name === country ? name : name + ', ' + country, w = ctx.measureText(text).width + 16;
+    placePins();
+    ANN.length = 0; cacheOK = false;
+    return true;
+  };
+
+  /* pins: pill beside the pin head, right side preferred; if no pill fits, marker only (side 0);
+     skip any that would still overlap or leave the screen. The visitor's pin goes first so it always wins. */
+  const placePins = () => {
+    const born = new Map(pins.map(f => [f.c, f.born])); /* re-placing keeps already-shown pins from blinking again */
+    pins = []; lock = null; ctx.font = PIN_FONT;
+    for (const c of visitor ? [visitor, ...FAMOUS] : FAMOUS) {
+      const [lat, lon, name, country] = c, me = c === visitor;
+      if (!me && noLabel(lat, lon)) continue;
+      let p = nearest(lat, lon);
+      if (!p && me) { /* off the dot grid (small island): a fixed point at the true spot */
+        if (lat > LAT0 || lat < LAT1) continue;
+        const x = proj.mx + (lon + 180) / 360 * proj.Wm, y = proj.my + (LAT0 - lat) / (LAT0 - LAT1) * proj.Hm;
+        p = { hx: x, hy: y, x, y, t: REVEAL };
+      }
+      if (!p || (!me && pins.some(f => f.me && f.p === p))) continue; /* visitor in a famous city: one pin, theirs */
+      const place = !country || name === country ? name : name + ', ' + country;
+      const text = me ? 'You are here · ' + place : place, w = ctx.measureText(text).width + 16;
       for (const side of [1, -1, 0]) {
         const bx = side ? { x: side > 0 ? p.hx - 7 : p.hx - 16 - w, y: p.hy - 24, w: w + 23, h: 28 } : { x: p.hx - 7, y: p.hy - 24, w: 14, h: 28 };
         if (bx.x < 6 || bx.y < 6 || bx.x + bx.w > W - 6 || bx.y + bx.h > H - 6 || pins.some(f => hit(bx, f.box))) continue;
-        pins.push({ p, c, text, w, side, box: bx, born: 0 }); break;
+        pins.push({ p, c, me, text, w, side, box: bx, born: born.get(c) || 0 }); break;
       }
     }
     cities = POOL.map(([lat, lon]) => ({ lat, lon, p: nearest(lat, lon) }))
       .filter(c => c.p && !noLabel(c.lat, c.lon) && !pins.some(f => f.p === c.p));
-    ANN.length = 0; cacheOK = false;
-    return true;
+    ANN.splice(0, ANN.length, ...ANN.filter(a => !pins.some(f => hit(box(a.c.p, a.side), f.box)))); /* drop labels under new pins */
+  };
+
+  /* visitor location: IP lookup (ipwho.is), else a guess from the device time zone. Same shape as FAMOUS rows. */
+  /* time zone -> [lat, lon] for big zones not covered by FAMOUS (FAMOUS zones are matched below) */
+  const ZONES = {
+    'America/Chicago': [41.88, -87.63], 'America/Denver': [39.74, -104.99], 'America/Phoenix': [33.45, -112.07],
+    'America/Vancouver': [49.28, -123.12], 'America/Sao_Paulo': [-23.55, -46.63], 'America/Bogota': [4.71, -74.07],
+    'America/Lima': [-12.05, -77.04], 'America/Santiago': [-33.45, -70.67], 'America/Caracas': [10.48, -66.90],
+    'Europe/Berlin': [52.52, 13.40], 'Europe/Madrid': [40.42, -3.70], 'Europe/Rome': [41.90, 12.50],
+    'Europe/Amsterdam': [52.37, 4.90], 'Europe/Lisbon': [38.72, -9.14], 'Europe/Warsaw': [52.23, 21.01],
+    'Europe/Stockholm': [59.33, 18.07], 'Europe/Kyiv': [50.45, 30.52], 'Europe/Kiev': [50.45, 30.52], 'Europe/Athens': [37.98, 23.73],
+    'Europe/Moscow': [55.76, 37.62], 'Africa/Nairobi': [-1.29, 36.82], 'Asia/Seoul': [37.57, 126.98],
+    'Asia/Jakarta': [-6.21, 106.85], 'Asia/Bangkok': [13.76, 100.50], 'Asia/Manila': [14.60, 120.98],
+    'Asia/Karachi': [24.86, 67.01], 'Asia/Hong_Kong': [22.32, 114.17], 'Asia/Riyadh': [24.71, 46.68], 'Asia/Calcutta': [22.57, 88.36],
+    'Australia/Melbourne': [-37.81, 144.96], 'Pacific/Auckland': [-36.85, 174.76]
+  };
+  let visitor = null;
+  const zoneGuess = () => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (ZONES[tz]) return [...ZONES[tz], tz.split('/').pop().replace(/_/g, ' ') + ' area', '', null, tz];
+    const f = FAMOUS.find(c => c[5] === tz);
+    return f ? [f[0], f[1], f[2] + ' area', f[3], null, tz] : null;
+  };
+  const locate = async () => {
+    try {
+      const r = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(5000) });
+      const d = await r.json();
+      if (d.success && Number.isFinite(d.latitude) && Number.isFinite(d.longitude))
+        return [d.latitude, d.longitude, d.city || d.region || 'Your area', d.country || '', null,
+          (d.timezone && d.timezone.id) || Intl.DateTimeFormat().resolvedOptions().timeZone];
+    } catch (e) { /* blocked, offline or rate limited: fall back */ }
+    return zoneGuess();
   };
 
   /* during the opening, labels light up as the wave reaches each city (only ones not reached yet) */
@@ -191,12 +237,18 @@
       const age = now - f.born;
       ctx.globalAlpha = Math.min(1, age / 220) * (age < 260 && Math.floor(age / 65) % 2 ? 0.35 : 1);
       const x = Math.round(p.x), y = Math.round(p.y), hy = y - 12;
-      ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath(); /* teardrop pin, tip on the city dot */
+      const col = f.me ? (f === lock ? '#D865E3' : '#C23BD0') : (f === lock ? '#7660FF' : '#5B3AD0');
+      if (f.me) { /* visitor pin: magenta, with a ring pulsing out from its spot */
+        const ph = (now % 1600) / 1600, a = ctx.globalAlpha;
+        ctx.globalAlpha = a * (1 - ph) * 0.6; ctx.strokeStyle = col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 4 + ph * 18, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = a;
+      }
+      ctx.fillStyle = col; ctx.beginPath(); /* teardrop pin, tip on the city dot */
       ctx.moveTo(x, y); ctx.arc(x, hy, 6, Math.PI / 2 + 1.1, Math.PI / 2 - 1.1); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, hy, 2.2, 0, Math.PI * 2); ctx.fill();
       if (!f.side) continue; /* marker-only pin */
       const px = f.side > 0 ? x + 10 : x - 10 - f.w;
-      ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath();
+      ctx.fillStyle = col; ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(px, hy - 10, f.w, 20, 10); else ctx.rect(px, hy - 10, f.w, 20);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF'; ctx.fillText(f.text, px + 8, hy + 4);
@@ -276,9 +328,9 @@
     const [lat, lon, name, country, pop, tz] = f.c;
     const zone = (o) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(new Date());
     card.querySelector('.c-name').textContent = name;
-    card.querySelector('.c-country').textContent = country;
+    card.querySelector('.c-country').textContent = f.me ? (country ? country + ' · you are here' : 'you are here') : country;
     card.querySelector('.c-coord').textContent = fmt(lat, lon);
-    card.querySelector('.c-pop').textContent = '~' + pop.toFixed(1) + ' million (metro)';
+    card.querySelector('.c-pop').textContent = pop ? '~' + pop.toFixed(1) + ' million (metro)' : '—';
     card.querySelector('.c-tz').textContent = tz.replace(/_/g, ' ') + ' (' + zone({ timeZoneName: 'shortOffset' }).split(', ').pop().replace('GMT', 'UTC').replace('-', '−') + ')'; /* true minus: no line break */
     const tick = () => { card.querySelector('.c-time').textContent = zone({ weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
     tick(); clearInterval(cardTimer); cardTimer = setInterval(tick, 1000);
@@ -295,6 +347,7 @@
   const now0 = performance.now();
   t0 = still ? -Infinity : now0 + W_DELAY;
   if (!build()) return;
+  locate().then((v) => { if (v) { visitor = v; placePins(); dirty = true; if (still) draw(performance.now()); } });
   addEventListener('pointermove', (e) => {
     mouse.x = e.clientX; mouse.y = e.clientY; dirty = true;
     lock = e.target.closest('#card') ? null : pinAt(mouse.x, mouse.y);
