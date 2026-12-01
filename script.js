@@ -53,6 +53,21 @@
       (lat >= 29.4 && lat <= 38.5 && lon >= 60.5 && lon <= 71.3) || (lat >= 36.5 && lat <= 38.5 && lon > 71.3 && lon <= 74.9) || /* Afghanistan (not Pakistan) */
       (lat >= 37.7 && lat <= 43.1 && lon >= 124.2 && lon <= 130.8);                                               /* North Korea */
 
+  /* always-on pins, most famous first: when two would overlap, the later one is skipped.
+     [lat, lon, name, country, metro population in millions (approx., UN urban agglomeration estimates), IANA time zone] */
+  const FAMOUS = [
+    [40.71, -74.01, 'New York', 'USA', 18.9, 'America/New_York'], [51.51, -0.13, 'London', 'UK', 9.6, 'Europe/London'],
+    [48.86, 2.35, 'Paris', 'France', 11.2, 'Europe/Paris'], [35.68, 139.69, 'Tokyo', 'Japan', 37.1, 'Asia/Tokyo'],
+    [-22.91, -43.17, 'Rio de Janeiro', 'Brazil', 13.7, 'America/Sao_Paulo'], [-33.87, 151.21, 'Sydney', 'Australia', 5.1, 'Australia/Sydney'],
+    [30.04, 31.24, 'Cairo', 'Egypt', 22.6, 'Africa/Cairo'], [25.20, 55.27, 'Dubai', 'UAE', 3.0, 'Asia/Dubai'],
+    [19.08, 72.88, 'Mumbai', 'India', 21.7, 'Asia/Kolkata'], [39.90, 116.41, 'Beijing', 'China', 21.8, 'Asia/Shanghai'],
+    [34.05, -118.24, 'Los Angeles', 'USA', 12.5, 'America/Los_Angeles'], [19.43, -99.13, 'Mexico City', 'Mexico', 22.5, 'America/Mexico_City'],
+    [-34.60, -58.38, 'Buenos Aires', 'Argentina', 15.5, 'America/Argentina/Buenos_Aires'], [-33.92, 18.42, 'Cape Town', 'South Africa', 4.9, 'Africa/Johannesburg'],
+    [41.01, 28.98, 'Istanbul', 'Turkey', 15.8, 'Europe/Istanbul'], [1.35, 103.82, 'Singapore', 'Singapore', 6.0, 'Asia/Singapore'],
+    [6.52, 3.38, 'Lagos', 'Nigeria', 15.9, 'Africa/Lagos'], [43.65, -79.38, 'Toronto', 'Canada', 6.4, 'America/Toronto']
+  ];
+  const PIN_FONT = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
   const cv = document.getElementById('map'), ctx = cv.getContext('2d');
   const MAP_COLOR = '#DDD7FF';
   const LAT0 = 80, LAT1 = -58;
@@ -64,7 +79,7 @@
   const MAX_LABELS = 60, LW = 168; /* label box width incl. dot */
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let W = 0, H = 0, dpr = 1, k = 1, gap = 7, R = 2.5, pts = [], proj = null, cities = [];
+  let W = 0, H = 0, dpr = 1, k = 1, gap = 7, R = 2.5, pts = [], proj = null, cities = [], pins = [], lock = null;
   let t0 = 0, plan = [], nextSpawn = 0, dirty = false, last = 0, lastDraw = 0, cache = null, cacheOK = false;
   const ANN = [];
   const mouse = { x: -9999, y: -9999 };
@@ -103,7 +118,20 @@
     const o = nearest(...ORIGIN) || pts[0];
     let maxD = 1; for (const p of pts) maxD = Math.max(maxD, Math.hypot(p.hx - o.hx, p.hy - o.hy));
     for (const p of pts) p.t = Math.hypot(p.hx - o.hx, p.hy - o.hy) / maxD * W_SPREAD + p.g * W_JIT; /* scattered front */
-    cities = POOL.map(([lat, lon]) => ({ lat, lon, p: nearest(lat, lon) })).filter(c => c.p && !noLabel(c.lat, c.lon));
+    /* pins: pill beside the pin head, right side preferred; skip any that would overlap or leave the screen */
+    pins = []; ctx.font = PIN_FONT;
+    for (const c of FAMOUS) {
+      const [lat, lon, name, country] = c;
+      const p = nearest(lat, lon); if (!p || noLabel(lat, lon)) continue;
+      const text = name === country ? name : name + ', ' + country, w = ctx.measureText(text).width + 16;
+      for (const side of [1, -1]) {
+        const bx = { x: side > 0 ? p.hx - 7 : p.hx - 16 - w, y: p.hy - 24, w: w + 23, h: 28 };
+        if (bx.x < 6 || bx.y < 6 || bx.x + bx.w > W - 6 || bx.y + bx.h > H - 6 || pins.some(f => hit(bx, f.box))) continue;
+        pins.push({ p, c, text, w, side, box: bx, born: 0 }); break;
+      }
+    }
+    cities = POOL.map(([lat, lon]) => ({ lat, lon, p: nearest(lat, lon) }))
+      .filter(c => c.p && !noLabel(c.lat, c.lon) && !pins.some(f => f.p === c.p));
     ANN.length = 0; cacheOK = false;
     return true;
   };
@@ -119,7 +147,8 @@
     const p = c.p;
     if (ANN.length >= MAX_LABELS || ANN.some(a => a.c === c)) return;
     { const ex = (p.hx - W / 2) / (W * 0.40), ey = (p.hy - H / 2) / (H * (p.hy > H / 2 ? 0.24 : 0.38)); if (ex * ex + ey * ey > 1) return; } /* no labels far out in the corners */
-    const free = (lb) => lb.x >= 6 && lb.y >= 24 && lb.x + lb.w <= W - 6 && lb.y + lb.h <= H - 6 && !ANN.some(a => hit(lb, box(a.c.p, a.side)));
+    const free = (lb) => lb.x >= 6 && lb.y >= 24 && lb.x + lb.w <= W - 6 && lb.y + lb.h <= H - 6 &&
+      !ANN.some(a => hit(lb, box(a.c.p, a.side))) && !pins.some(f => hit(lb, f.box));
     const side = free(box(p, 1)) ? 1 : free(box(p, -1)) ? -1 : 0;
     if (!side) return;
     /* no vertical lines of labels - keep labels in nearby rows clearly offset sideways */
@@ -151,6 +180,24 @@
         cache.getContext('2d').drawImage(cv, 0, 0); cacheOK = true;
       }
     }
+    /* pins appear (with a blink) when the opening wave reaches them, then stay; they follow their dot when pushed */
+    ctx.font = PIN_FONT;
+    for (const f of pins) {
+      const p = f.p;
+      if (!f.born) { if (!done && t < p.t) continue; f.born = now; }
+      const age = now - f.born;
+      ctx.globalAlpha = Math.min(1, age / 220) * (age < 260 && Math.floor(age / 65) % 2 ? 0.35 : 1);
+      const x = Math.round(p.x), y = Math.round(p.y), hy = y - 12;
+      ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath(); /* teardrop pin, tip on the city dot */
+      ctx.moveTo(x, y); ctx.arc(x, hy, 6, Math.PI / 2 + 1.1, Math.PI / 2 - 1.1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, hy, 2.2, 0, Math.PI * 2); ctx.fill();
+      const px = f.side > 0 ? x + 10 : x - 10 - f.w;
+      ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(px, hy - 10, f.w, 20, 10); else ctx.rect(px, hy - 10, f.w, 20);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.fillText(f.text, px + 8, hy + 4);
+    }
+    ctx.globalAlpha = 1;
     ctx.font = MONO;
     for (let i = ANN.length - 1; i >= 0; i--) {
       const a = ANN[i], age = now - a.born, p = a.c.p;
@@ -178,15 +225,18 @@
     for (let s = 0; s < n; s++) {
       moving = false;
       for (const p of pts) {
-        const dx = p.x - mouse.x, dy = p.y - mouse.y;
-        if (Math.abs(dx) < reach && Math.abs(dy) < reach) {
+        /* the locked pin's dot springs to the cursor (pin head under the arrow); every other dot is pulled toward it */
+        const locked = lock && lock.p === p, tx = locked ? mouse.x : p.hx, ty = locked ? mouse.y + 12 : p.hy;
+        const dx = mouse.x - p.x, dy = mouse.y - p.y;
+        if (!locked && Math.abs(dx) < reach && Math.abs(dy) < reach) {
           const d = Math.hypot(dx, dy);
-          if (d < reach && d > 0.01) { const f = (1 - d / reach) * 1.3 * k; p.vx += dx / d * f; p.vy += dy / d * f; }
+          if (d < reach && d > 0.01) { const f = (1 - d / reach) * 0.7 * k; p.vx += dx / d * f; p.vy += dy / d * f; }
         }
-        if (p.vx !== 0 || p.vy !== 0 || p.x !== p.hx || p.y !== p.hy) {
-          p.vx += (p.hx - p.x) * 0.045; p.vy += (p.hy - p.y) * 0.045;
+        if (p.vx !== 0 || p.vy !== 0 || p.x !== tx || p.y !== ty) {
+          const s = locked ? 0.2 : 0.045;
+          p.vx += (tx - p.x) * s; p.vy += (ty - p.y) * s;
           p.vx *= 0.84; p.vy *= 0.84; p.x += p.vx; p.y += p.vy;
-          if (Math.abs(p.vx) + Math.abs(p.vy) < 0.004 && Math.abs(p.hx - p.x) + Math.abs(p.hy - p.y) < 0.02) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
+          if (Math.abs(p.vx) + Math.abs(p.vy) < 0.004 && Math.abs(tx - p.x) + Math.abs(ty - p.y) < 0.02) { p.x = tx; p.y = ty; p.vx = p.vy = 0; }
           else moving = true;
         }
       }
@@ -207,23 +257,61 @@
     requestAnimationFrame(step);
   };
 
+  /* pin under the cursor: the visible pin whose head (at rest) is closest, within 34px */
+  const pinAt = (x, y) => {
+    let best = null, bd = 34 * 34;
+    for (const f of pins) { const d = (f.p.hx - x) ** 2 + (f.p.hy - 12 - y) ** 2; if (f.born && d < bd) { bd = d; best = f; } }
+    return best;
+  };
+
+  /* info card for a famous city; local time ticks every second while it is open */
+  const card = document.getElementById('card');
+  let cardTimer = 0;
+  const closeCard = () => { card.hidden = true; clearInterval(cardTimer); };
+  const openCard = (f) => {
+    const [lat, lon, name, country, pop, tz] = f.c;
+    const zone = (o) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(new Date());
+    card.querySelector('.c-name').textContent = name;
+    card.querySelector('.c-country').textContent = country;
+    card.querySelector('.c-coord').textContent = fmt(lat, lon);
+    card.querySelector('.c-pop').textContent = '~' + pop.toFixed(1) + ' million (metro)';
+    card.querySelector('.c-tz').textContent = tz.replace(/_/g, ' ') + ' (' + zone({ timeZoneName: 'shortOffset' }).split(', ').pop().replace('GMT', 'UTC').replace('-', '−') + ')'; /* true minus: no line break */
+    const tick = () => { card.querySelector('.c-time').textContent = zone({ weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+    tick(); clearInterval(cardTimer); cardTimer = setInterval(tick, 1000);
+    card.hidden = false;
+    /* beside the pin, flipped left / clamped so it stays on screen */
+    const cw = card.offsetWidth, ch = card.offsetHeight, hx = f.p.hx, hy = f.p.hy - 12;
+    const left = hx + 20 + cw <= W - 8 ? hx + 20 : Math.max(8, hx - 20 - cw);
+    card.style.left = left + 'px';
+    card.style.top = Math.min(H - ch - 8, Math.max(8, hy - ch / 2)) + 'px';
+  };
+  card.querySelector('.c-close').addEventListener('click', closeCard);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
+
   const now0 = performance.now();
   t0 = still ? -Infinity : now0 + W_DELAY;
   if (!build()) return;
-  if (still) { draw(now0); addEventListener('resize', () => build() && draw(performance.now()), { passive: true }); return; }
-  plan = makePlan(now0);
-
-  addEventListener('resize', () => { if (build()) { const n = performance.now(); plan = makePlan(n); dirty = true; } }, { passive: true });
-  addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; dirty = true; }, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => { mouse.x = mouse.y = -9999; dirty = true; });
+  addEventListener('pointermove', (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY; dirty = true;
+    lock = e.target.closest('#card') ? null : pinAt(mouse.x, mouse.y);
+    document.body.style.cursor = lock ? 'pointer' : '';
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { mouse.x = mouse.y = -9999; lock = null; dirty = true; });
   addEventListener('pointerdown', (e) => {
-    if (e.button > 0) return;
-    const qx = e.clientX, qy = e.clientY, rad = 240 * 0.9 * k; /* click: shockwave */
+    if (e.button > 0 || e.target.closest('#card')) return;
+    const f = pinAt(e.clientX, e.clientY);
+    if (f) { openCard(f); return; }
+    closeCard();
+    if (still) return;
+    const qx = e.clientX, qy = e.clientY, rad = 240 * 0.9 * k; /* click elsewhere: shockwave */
     for (const p of pts) {
       const dx = p.x - qx, dy = p.y - qy; if (Math.abs(dx) > rad || Math.abs(dy) > rad) continue;
       const d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / rad) * 22 * k; p.vx += dx / d * f; p.vy += dy / d * f;
     }
     dirty = true;
   });
+  if (still) { draw(now0); addEventListener('resize', () => { closeCard(); if (build()) draw(performance.now()); }, { passive: true }); return; }
+  plan = makePlan(now0);
+  addEventListener('resize', () => { closeCard(); lock = null; if (build()) { plan = makePlan(performance.now()); dirty = true; } }, { passive: true });
   requestAnimationFrame(step);
 })();
