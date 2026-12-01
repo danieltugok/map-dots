@@ -72,7 +72,6 @@
   const MAP_COLOR = '#DDD7FF';
   const LAT0 = 80, LAT1 = -58;
   const TOP_SCATTER = 9; /* degrees of scattered dots above the map's top line */
-  const LON_SHIFT = 25; /* map moved right: Atlantic near the center */
   const ORIGIN = [40.71, -74.01]; /* opening animation spreads out from New York */
   const W_DELAY = 500, W_SPREAD = 2100, W_JIT = 380, REVEAL = W_SPREAD + W_JIT;
   const MONO = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -87,8 +86,7 @@
   const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
   const nearest = (lat, lon) => {
     if (lat > LAT0 || lat < LAT1) return null;
-    let x = proj.mx + (lon + 180) / 360 * proj.Wm; const y = proj.my + (LAT0 - lat) / (LAT0 - LAT1) * proj.Hm;
-    if (x > W) x -= proj.Wm; else if (x < 0) x += proj.Wm;
+    const x = proj.mx + (lon + 180) / 360 * proj.Wm, y = proj.my + (LAT0 - lat) / (LAT0 - LAT1) * proj.Hm;
     let best = null, bd = (gap * 2.5) ** 2;
     for (const q of pts) { const d = (q.hx - x) ** 2 + (q.hy - y) ** 2; if (d < bd) { bd = d; best = q; } }
     return best;
@@ -98,15 +96,18 @@
     W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return false;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    k = Math.min(1, W * 0.62 / 240); gap = 7 * k; R = 2.5 * k; /* same dot scale as the original */
-    const Wm = Math.max(W * 1.04, H * 2.2), Hm = Wm * (LAT0 - LAT1) / 360;
-    proj = { mx: (W - Wm) / 2 + LON_SHIFT / 360 * Wm, my: (H - Hm) / 2, Wm, Hm };
+    /* the whole world always fits: limited by width or height, whichever is tighter, centered */
+    const SPAN = LAT0 - LAT1 + TOP_SCATTER;
+    const Wm = Math.min(W - 16, (H - 16) * 360 / SPAN), Hm = Wm * (LAT0 - LAT1) / 360;
+    proj = { mx: (W - Wm) / 2, my: (H - Wm * SPAN / 360) / 2 + Wm * TOP_SCATTER / 360, Wm, Hm };
+    /* original density (7px grid) on big screens; smaller maps get a proportionally finer grid, down to 2.4px */
+    gap = Math.min(7, Math.max(2.4, Wm / 150)); k = gap / 7; R = 2.5 * k;
     pts = [];
     for (let j = 0; j * gap <= H; j++) {
       const y = gap / 2 + j * gap, lat = LAT0 - (y - proj.my) / Hm * (LAT0 - LAT1);
       if (lat > Math.min(89.9, LAT0 + TOP_SCATTER) || lat < LAT1) continue;
-      for (let i = -1; i * gap <= W; i++) { /* one extra column left of the screen for the push slide */
-        const x = gap / 2 + i * gap, lon = (((-180 + (x - proj.mx) / Wm * 360) % 360) + 540) % 360 - 180;
+      for (let i = 0; i * gap < Wm; i++) {
+        const x = proj.mx + gap / 2 + i * gap, lon = -180 + (x - proj.mx) / Wm * 360;
         /* g: clustered noise, so neighbouring dots reveal together as groups */
         const g = 0.65 * hash(Math.floor(i / 6), Math.floor(j / 6)) + 0.35 * hash(Math.floor(i / 3) + 101, Math.floor(j / 3) + 37);
         const top = Math.min(1, Math.max(0, (lat - LAT0) / TOP_SCATTER));
@@ -118,14 +119,15 @@
     const o = nearest(...ORIGIN) || pts[0];
     let maxD = 1; for (const p of pts) maxD = Math.max(maxD, Math.hypot(p.hx - o.hx, p.hy - o.hy));
     for (const p of pts) p.t = Math.hypot(p.hx - o.hx, p.hy - o.hy) / maxD * W_SPREAD + p.g * W_JIT; /* scattered front */
-    /* pins: pill beside the pin head, right side preferred; skip any that would overlap or leave the screen */
+    /* pins: pill beside the pin head, right side preferred; if no pill fits, marker only (side 0);
+       skip any that would still overlap or leave the screen */
     pins = []; ctx.font = PIN_FONT;
     for (const c of FAMOUS) {
       const [lat, lon, name, country] = c;
       const p = nearest(lat, lon); if (!p || noLabel(lat, lon)) continue;
       const text = name === country ? name : name + ', ' + country, w = ctx.measureText(text).width + 16;
-      for (const side of [1, -1]) {
-        const bx = { x: side > 0 ? p.hx - 7 : p.hx - 16 - w, y: p.hy - 24, w: w + 23, h: 28 };
+      for (const side of [1, -1, 0]) {
+        const bx = side ? { x: side > 0 ? p.hx - 7 : p.hx - 16 - w, y: p.hy - 24, w: w + 23, h: 28 } : { x: p.hx - 7, y: p.hy - 24, w: 14, h: 28 };
         if (bx.x < 6 || bx.y < 6 || bx.x + bx.w > W - 6 || bx.y + bx.h > H - 6 || pins.some(f => hit(bx, f.box))) continue;
         pins.push({ p, c, text, w, side, box: bx, born: 0 }); break;
       }
@@ -191,6 +193,7 @@
       ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath(); /* teardrop pin, tip on the city dot */
       ctx.moveTo(x, y); ctx.arc(x, hy, 6, Math.PI / 2 + 1.1, Math.PI / 2 - 1.1); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, hy, 2.2, 0, Math.PI * 2); ctx.fill();
+      if (!f.side) continue; /* marker-only pin */
       const px = f.side > 0 ? x + 10 : x - 10 - f.w;
       ctx.fillStyle = f === lock ? '#7660FF' : '#5B3AD0'; ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(px, hy - 10, f.w, 20, 10); else ctx.rect(px, hy - 10, f.w, 20);
