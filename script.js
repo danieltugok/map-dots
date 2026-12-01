@@ -56,7 +56,8 @@
   /* always-on pins, most famous first: when two would overlap, the later one is skipped.
      [lat, lon, name, country, metro population in millions (approx., UN urban agglomeration estimates), IANA time zone] */
   const FAMOUS = [
-    [40.71, -74.01, 'New York', 'USA', 18.9, 'America/New_York'], [51.51, -0.13, 'London', 'UK', 9.6, 'Europe/London'],
+    [40.71, -74.01, 'New York', 'USA', 18.9, 'America/New_York'], [32.78, -96.80, 'Dallas', 'USA', 8.1, 'America/Chicago'],
+[51.51, -0.13, 'London', 'UK', 9.6, 'Europe/London'],
     [48.86, 2.35, 'Paris', 'France', 11.2, 'Europe/Paris'], [35.68, 139.69, 'Tokyo', 'Japan', 37.1, 'Asia/Tokyo'],
     [-22.91, -43.17, 'Rio de Janeiro', 'Brazil', 13.7, 'America/Sao_Paulo'], [-33.87, 151.21, 'Sydney', 'Australia', 5.1, 'Australia/Sydney'],
     [30.04, 31.24, 'Cairo', 'Egypt', 22.6, 'Africa/Cairo'], [25.20, 55.27, 'Dubai', 'UAE', 3.0, 'Asia/Dubai'],
