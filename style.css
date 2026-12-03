@@ -60,11 +60,11 @@ main{
 .bar button:focus-visible,.card .primary:focus-visible,.bar .back:focus-visible{outline:2px solid #5B3AD0;outline-offset:2px}
 .card .primary{margin-top:14px;width:100%;padding:10px;background:#5B3AD0;color:#FFFFFF}
 .card .primary:hover{background:#7660FF}
-#end{left:50%;top:50%;transform:translate(-50%,-50%);width:280px;z-index:3}
+#end,#scores{left:50%;top:50%;transform:translate(-50%,-50%);width:280px;z-index:3}
 @media (max-width:560px){.bar .prompt{order:-1;flex-basis:100%}.bar .prompt strong{font-size:18px}}
 
 /* scoreboard on the game's end card */
-#end{width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+#end,#scores{width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
 .save{margin-top:14px}
 .save label{display:block;color:#6B6E80;margin-bottom:6px}
 .save-row{display:flex;gap:8px}
@@ -85,3 +85,6 @@ main{
 .board li.me{background:#EFEBFF;color:#5B3AD0;font-weight:600}
 .board .b-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board .b-score{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+#scores{z-index:4}
+#scores h2{margin-bottom:8px}
+#scores .save-msg:empty{display:none}

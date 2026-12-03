@@ -19,20 +19,16 @@ An animated world map drawn as a grid of dots, for use as a full-screen web page
 
 ## Run locally
 
-You only need a browser. A local server is recommended, because it behaves the way the page will when hosted.
-
-**Python (installed on most systems):**
+Use PHP's built-in server. It runs the scoreboard API, and `localhost` keeps it reachable from your own machine only:
 
 ```bash
 cd map-dots
-python3 -m http.server 8000
+php -S localhost:8000
 ```
 
-Then go to <http://localhost:8000>. Press Ctrl+C to stop the server.
+Then go to <http://localhost:8000>. Press Ctrl+C to stop the server. The scoreboard also needs `api/config.php` (see [Scoreboard setup](#scoreboard-setup-hostinger)).
 
-**VS Code:** install the **Live Server** extension, then right-click `index.html` and choose **Open with Live Server**. The page reloads every time you save.
-
-**No server:** opening `index.html` directly in a browser also works. From WSL, run `explorer.exe index.html`.
+**Don't use** `python3 -m http.server` or VS Code Live Server for this project. They can't run PHP, so the scoreboard shows as offline. They also serve every file as plain text, including `api/config.php` with the database password, and Python's server is reachable from your whole network by default. Opening `index.html` directly from disk works for the map and the game, without the scoreboard.
 
 ## Files
 
@@ -65,7 +61,7 @@ Borders between states show as a single row of smaller dots. Alaska and Hawaii a
 
 **Small states:** Vermont, New Hampshire, Massachusetts, Rhode Island, Connecticut, New Jersey, Delaware and Maryland each have an extra click target: a small disc of dots in a column to the right of the map, joined to the state by a faint dotted line. Clicking the disc counts as clicking the state. It fills in, blinks and highlights on hover together with the state. The discs are unlabeled, so they don't give away the answer. The list is `SMALL` at the top of `states.js`.
 
-**Scoreboard:** when a game ends, players can type a name and save their score. The end card then shows the top 10, with the player's row highlighted. If they're outside the top 10, it shows their rank. Scores are ranked by most first-try answers, then fewest revealed, then fastest time. The name is remembered in the browser for the next game.
+**Scoreboard:** when a game ends, players can type a name and save their score. The end card then shows the top 10, with the player's row highlighted. If they're outside the top 10, it shows their rank. Scores are ranked by most first-try answers, then fewest revealed, then fastest time. The name is remembered in the browser for the next game. The **Scores** button in the top bar shows the current top 10 at any time, even before playing. The game clock keeps running while it's open.
 
 #### Scoreboard setup (Hostinger)
 
@@ -80,7 +76,7 @@ Browsers can't talk to MySQL directly, so the page calls a small PHP script, [`a
 
 `api/.htaccess` blocks web access to `config.php`, `config.sample.php` and `schema.sql`.
 
-**Running locally:** Python's `http.server` can't run PHP. The game still works, but the end card shows "The scoreboard is offline right now". To test saving locally:
+**Running locally against the Hostinger database:**
 
 1. Install PHP with MySQL support (`sudo apt install php-cli php-mysql`).
 2. In hPanel's **Remote MySQL**, allow your IP address.

@@ -17,8 +17,15 @@
     <div class="actions">
       <button type="button" id="skip">Skip</button>
       <button type="button" id="restart">Restart</button>
+      <button type="button" id="scores-btn" aria-haspopup="dialog">Scores</button>
     </div>
   </header>
+  <div id="scores" class="card" role="dialog" aria-labelledby="scores-title" hidden>
+    <button class="c-close" type="button" id="scores-close" aria-label="Close">&times;</button>
+    <h2 id="scores-title">Top 10</h2>
+    <p id="scores-msg" class="save-msg" aria-live="polite"></p>
+    <ol id="scores-list" class="board"></ol>
+  </div>
   <div id="end" class="card" role="dialog" aria-label="Results" hidden>
     <h2 id="end-title">Done!</h2>
     <dl>

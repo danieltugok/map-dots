@@ -127,8 +127,8 @@
   /* scoreboard: api/scores.php on the same server (PHP + MySQL on Hostinger) */
   const API = 'api/scores.php', GAME = 'us-states', NAME_KEY = 'mapdots:name';
   let result = null, savedId = 0;
-  const showBoard = (rows) => {
-    const ol = $('board'); ol.replaceChildren();
+  const renderRows = (ol, rows) => {
+    ol.replaceChildren();
     for (const r of rows) {
       const li = document.createElement('li'), n = document.createElement('span'), v = document.createElement('span');
       n.className = 'b-name'; n.textContent = r.name; /* textContent: names are never parsed as HTML */
@@ -137,15 +137,32 @@
       if (r.id === savedId) li.className = 'me';
       li.append(n, v); ol.append(li);
     }
-    $('board-wrap').hidden = !rows.length;
+  };
+  const showBoard = (rows) => { renderRows($('board'), rows); $('board-wrap').hidden = !rows.length; };
+  const fetchTop = async () => {
+    const r = await fetch(API + '?game=' + GAME);
+    if (!r.ok) throw new Error(r.status);
+    return (await r.json()).top;
   };
   const loadBoard = async () => {
-    try {
-      const r = await fetch(API + '?game=' + GAME);
-      if (!r.ok) throw new Error(r.status);
-      showBoard((await r.json()).top);
-    } catch (e) { $('board-wrap').hidden = true; $('save-msg').textContent = 'The scoreboard is offline right now.'; }
+    try { showBoard(await fetchTop()); }
+    catch (e) { $('board-wrap').hidden = true; $('save-msg').textContent = 'The scoreboard is offline right now.'; }
   };
+
+  /* "Scores" button: the top 10 at any time; the game clock keeps running underneath */
+  const closeScores = () => { if (!$('scores').hidden) { $('scores').hidden = true; $('scores-btn').focus(); } };
+  const openScores = async () => {
+    $('scores').hidden = false; $('scores-list').replaceChildren(); $('scores-msg').textContent = 'Loading…';
+    $('scores-close').focus();
+    try {
+      const rows = await fetchTop();
+      renderRows($('scores-list'), rows);
+      $('scores-msg').textContent = rows.length ? '' : 'No scores yet. Be the first!';
+    } catch (e) { $('scores-msg').textContent = 'The scoreboard is offline right now.'; }
+  };
+  $('scores-btn').addEventListener('click', () => ($('scores').hidden ? openScores() : closeScores()));
+  $('scores-close').addEventListener('click', closeScores);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeScores(); });
   $('save').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = $('name').value.trim();
@@ -226,7 +243,11 @@
     requestAnimationFrame(step);
   };
 
-  cv.addEventListener('pointerdown', (e) => { if (e.button === 0) onClick(e.clientX, e.clientY); });
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (!$('scores').hidden) { closeScores(); return; } /* first click just closes the scores card, never a wrong answer */
+    onClick(e.clientX, e.clientY);
+  });
   cv.addEventListener('pointermove', (e) => {
     const k = e.pointerType === 'mouse' ? stateAt(e.clientX, e.clientY) : -1;
     hover = k; cv.style.cursor = k >= 0 && !done ? 'pointer' : '';
