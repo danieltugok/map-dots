@@ -221,9 +221,10 @@
       /* perf: map fully shown and nothing moving, so copy a bitmap instead of redrawing every dot */
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(cache, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
-      const path = new Path2D();
-      for (const p of pts) if (done || t >= p.t) { path.moveTo(p.x + R, p.y); path.arc(p.x, p.y, R, 0, Math.PI * 2); }
-      ctx.fillStyle = MAP_COLOR; ctx.fill(path);
+      /* one path on the context itself, not a new Path2D per frame: those piled up in Chrome's native memory until the tab crashed */
+      ctx.beginPath();
+      for (const p of pts) if (done || t >= p.t) { ctx.moveTo(p.x + R, p.y); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); }
+      ctx.fillStyle = MAP_COLOR; ctx.fill();
       if (done && !dirty) {
         cache = cache || document.createElement('canvas');
         cache.width = cv.width; cache.height = cv.height;

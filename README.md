@@ -39,13 +39,25 @@ Then go to <http://localhost:8000>. Press Ctrl+C to stop the server. The scorebo
 | `script.js` | Everything else: the map, animation, labels, pins, mouse effects and location lookup |
 | `favicon.svg` | Tab icon |
 | `states.html`, `brasil.html` | The US States and Brazil States quizzes (see [Games](#games)). Each page sets `window.QUIZ` (game id, shapes, small-state list) |
-| `states.js` | The quiz engine shared by both pages |
+| `world.html` | The World Countries quiz: region picker, loads `data/world-<region>.js` |
+| `states.js` | The quiz engine shared by all three quiz pages |
 | `data/us-states.js`, `data/br-states.js` | State shapes for the quizzes (generated, don't edit by hand) |
-| `tools/build-us-states.mjs`, `tools/build-br-states.mjs` | Scripts that generate the two data files |
+| `data/world-*.js` | Country shapes per region (generated) |
+| `tools/build-us-states.mjs`, `tools/build-br-states.mjs`, `tools/build-world.mjs` | Scripts that generate the data files |
 | `api/scores.php` | Scoreboard API (PHP + MySQL), see [Scoreboard setup](#scoreboard-setup-hostinger) |
 | `api/schema.sql`, `api/config.sample.php` | Database table, and the template for the git-ignored `api/config.php` |
 
 ## Games
+
+### Zoom and pan
+
+Every quiz can be zoomed and panned: mouse wheel or trackpad pinch, two-finger pinch on phones, drag to move, or the **+ / − / ⤢** buttons in the bottom-right corner (keys `+`, `-`, `0`). Up to 12×.
+
+- Zooming in rebuilds the dots at the new scale, so small states and countries get more dots and clearer borders. While you're still zooming, the existing dots are just scaled; the rebuild happens once you pause.
+- A drag never counts as an answer: a click answers on release, only if the pointer didn't move.
+- The small-state discs stay at the edge of the screen while you zoom, and their dotted lines follow the states.
+- If a state is revealed after 3 misses while it's off screen, the map zooms back out to show it.
+- The engine turns this on with `zoom: true` in each page's `window.QUIZ`.
 
 ### US States: Find the state
 
@@ -69,6 +81,25 @@ Borders between states show as a single row of smaller dots. Alaska and Hawaii a
 Same game with Brazil's 26 states and the Distrito Federal (27 in total). Open it with the **Play: Brazil States** button, or go to `brasil.html`. State names are in Portuguese, as IBGE spells them.
 
 The small-state discs are for Rio Grande do Norte, Paraíba, Alagoas, Sergipe, Distrito Federal, Espírito Santo and Rio de Janeiro (`small` in the `window.QUIZ` block of `brasil.html`). It has its own scoreboard (game id `br-states`).
+
+### World Countries: Find the country
+
+Open it with **Play: World Countries**, or go to `world.html`. The picker in the top bar switches the region (the URL becomes `world.html?r=asia`, so a region can be linked directly). Each region has its own scoreboard.
+
+| Region | Countries | Small-country discs |
+|---|---|---|
+| Europe (default) | 45 | Andorra, Monaco, Liechtenstein, San Marino, Vatican City, Malta, Luxembourg |
+| Africa | 54 | Cabo Verde, Gambia, São Tomé and Príncipe (left); Seychelles, Comoros, Mauritius (right) |
+| Asia | 49 | Lebanon, Israel, Palestine, Bahrain, Qatar, Maldives (left); Brunei, Singapore (right) |
+| North America | 23 | the 8 smallest Caribbean island nations |
+| South America | 12 | none |
+| Oceania | 14 | Palau, Micronesia, Marshall Islands, Nauru, Kiribati, Tuvalu, Solomon Islands, Samoa, Tonga |
+| Whole world | 197 | none: the hard mode |
+
+- The countries are the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan. Russia is in Europe; Turkey, Cyprus and the Caucasus are in Asia.
+- Somaliland is shown as part of Somalia and Northern Cyprus as part of Cyprus. Western Sahara, Greenland and other territories are drawn but never asked.
+- Countries outside the chosen region show as fainter dots, for orientation. They can't be clicked.
+- In **Whole world** there are no discs: zoom in instead (see [Zoom and pan](#zoom-and-pan)). Microstates (Vatican City, San Marino, Monaco…) stay a single dot, but zoomed in they're far enough from their neighbours to click.
 
 #### Scoreboard setup (Hostinger)
 
@@ -110,6 +141,15 @@ curl -sSfL "https://servicodados.ibge.gov.br/api/v1/localidades/estados" -o /tmp
 node tools/build-br-states.mjs /tmp/br-uf.json /tmp/estados.json data/br-states.js
 ```
 
+World country shapes come from [world-atlas](https://github.com/topojson/world-atlas) v2.0.2 (`countries-50m.json`, Natural Earth 1:50m, public domain). Tuvalu is missing at that scale, so its islands (Natural Earth 1:10m) are embedded in the build script. Region lists, map frames and small-country discs are set in `CONT` and `MODES` at the top of `tools/build-world.mjs`. To rebuild every `data/world-*.js`:
+
+```bash
+curl -sSfL https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json -o /tmp/countries-50m.json
+node tools/build-world.mjs /tmp/countries-50m.json data
+```
+
+If a region's country count changes, update the matching number in `GAMES` in `api/scores.php` (the build prints them).
+
 ## Customizing
 
 All of these are at the top of `script.js`:
@@ -143,4 +183,4 @@ Any current Chrome, Edge, Firefox or Safari. Safari versions older than 2023 don
 
 The dot-map effect, land mask and city coordinate lists come from the "coming soon" page on a Hostinger-hosted site. They were rewritten here without the logo, with the map always on, and with pins, info cards and the visitor location added. If you plan to use this commercially, check whether you're allowed to reuse that page's design and data.
 
-Quiz map data: US states from [us-atlas](https://github.com/topojson/us-atlas) (ISC license, based on US Census Bureau boundaries). Brazil states from [IBGE](https://www.ibge.gov.br/) (Brazilian open government data).
+Quiz map data: US states from [us-atlas](https://github.com/topojson/us-atlas) (ISC license, based on US Census Bureau boundaries). Brazil states from [IBGE](https://www.ibge.gov.br/) (Brazilian open government data). World countries from [Natural Earth](https://www.naturalearthdata.com/) (public domain) via [world-atlas](https://github.com/topojson/world-atlas) (ISC).

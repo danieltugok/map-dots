@@ -9,7 +9,11 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-const GAMES = ['us-states' => 50, 'br-states' => 27]; /* game id => number of questions */
+const GAMES = [ /* game id => number of questions */
+  'us-states' => 50, 'br-states' => 27,
+  'world-world' => 197, 'world-africa' => 54, 'world-asia' => 49, 'world-europe' => 45,
+  'world-north-america' => 23, 'world-south-america' => 12, 'world-oceania' => 14,
+];
 const TOP = 10;
 const MIN_MS_PER_QUESTION = 200;   /* faster than this is not a person playing */
 const MIN_SECONDS_BETWEEN_SAVES = 15;
