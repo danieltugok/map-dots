@@ -38,9 +38,10 @@ Then go to <http://localhost:8000>. Press Ctrl+C to stop the server. The scorebo
 | `style.css` | Background, colors and card styles |
 | `script.js` | Everything else: the map, animation, labels, pins, mouse effects and location lookup |
 | `favicon.svg` | Tab icon |
-| `states.html`, `states.js` | The US States quiz (see [Games](#games)) |
-| `data/us-states.js` | US state shapes for the quiz (generated, don't edit by hand) |
-| `tools/build-us-states.mjs` | Script that generates `data/us-states.js` |
+| `states.html`, `brasil.html` | The US States and Brazil States quizzes (see [Games](#games)). Each page sets `window.QUIZ` (game id, shapes, small-state list) |
+| `states.js` | The quiz engine shared by both pages |
+| `data/us-states.js`, `data/br-states.js` | State shapes for the quizzes (generated, don't edit by hand) |
+| `tools/build-us-states.mjs`, `tools/build-br-states.mjs` | Scripts that generate the two data files |
 | `api/scores.php` | Scoreboard API (PHP + MySQL), see [Scoreboard setup](#scoreboard-setup-hostinger) |
 | `api/schema.sql`, `api/config.sample.php` | Database table, and the template for the git-ignored `api/config.php` |
 
@@ -59,9 +60,15 @@ Open it with the **Play: US States** button on the world map, or go to `states.h
 
 Borders between states show as a single row of smaller dots. Alaska and Hawaii appear as insets in the lower left.
 
-**Small states:** Vermont, New Hampshire, Massachusetts, Rhode Island, Connecticut, New Jersey, Delaware and Maryland each have an extra click target: a small disc of dots in a column to the right of the map, joined to the state by a faint dotted line. Clicking the disc counts as clicking the state. It fills in, blinks and highlights on hover together with the state. The discs are unlabeled, so they don't give away the answer. The list is `SMALL` at the top of `states.js`.
+**Small states:** Vermont, New Hampshire, Massachusetts, Rhode Island, Connecticut, New Jersey, Delaware and Maryland each have an extra click target: a small disc of dots in a column to the right of the map, joined to the state by a faint dotted line. Clicking the disc counts as clicking the state. It fills in, blinks and highlights on hover together with the state. The discs are unlabeled, so they don't give away the answer. The list is `small` in the `window.QUIZ` block of `states.html`.
 
 **Scoreboard:** when a game ends, players can type a name and save their score. The end card then shows the top 10, with the player's row highlighted. If they're outside the top 10, it shows their rank. Scores are ranked by most first-try answers, then fewest revealed, then fastest time. The name is remembered in the browser for the next game. The **Scores** button in the top bar shows the current top 10 at any time, even before playing. The game clock keeps running while it's open.
+
+### Brazil States: Find the state
+
+Same game with Brazil's 26 states and the Distrito Federal (27 in total). Open it with the **Play: Brazil States** button, or go to `brasil.html`. State names are in Portuguese, as IBGE spells them.
+
+The small-state discs are for Rio Grande do Norte, Paraíba, Alagoas, Sergipe, Distrito Federal, Espírito Santo and Rio de Janeiro (`small` in the `window.QUIZ` block of `brasil.html`). It has its own scoreboard (game id `br-states`).
 
 #### Scoreboard setup (Hostinger)
 
@@ -84,7 +91,7 @@ Browsers can't talk to MySQL directly, so the page calls a small PHP script, [`a
 4. Run `php -S localhost:8000` in the project folder.
 
 **Limits to know:**
-- **Scores can be faked.** The browser reports the score, so anyone can send a fake one to the API. The server rejects impossible scores (counts that don't add up to 50, a game under 10 seconds) and allows one save per IP address every 15 seconds. That stops casual abuse, not a determined cheater.
+- **Scores can be faked.** The browser reports the score, so anyone can send a fake one to the API. The server rejects impossible scores (counts that don't add up to the number of states, a game faster than 0.2 seconds per state) and allows one save per IP address every 15 seconds. That stops casual abuse, not a determined cheater.
 - **Names aren't moderated.** To remove a row, use phpMyAdmin.
 - **IP addresses are stored as salted hashes,** only for the rate limit.
 
@@ -93,6 +100,14 @@ Browsers can't talk to MySQL directly, so the page calls a small PHP script, [`a
 ```bash
 curl -sSfL https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-albers-10m.json -o /tmp/states-albers-10m.json
 node tools/build-us-states.mjs /tmp/states-albers-10m.json data/us-states.js
+```
+
+Brazil's shapes come from the [IBGE](https://servicodados.ibge.gov.br/api/docs/malhas?versao=3) mesh API (lowest detail, one shape per state) and the names from the IBGE localidades API. They are Brazilian open government data. To rebuild `data/br-states.js`:
+
+```bash
+curl -sSfL "https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?formato=application/vnd.geo%2Bjson&qualidade=minima&intrarregiao=UF" -o /tmp/br-uf.json
+curl -sSfL "https://servicodados.ibge.gov.br/api/v1/localidades/estados" -o /tmp/estados.json
+node tools/build-br-states.mjs /tmp/br-uf.json /tmp/estados.json data/br-states.js
 ```
 
 ## Customizing
@@ -127,3 +142,5 @@ Any current Chrome, Edge, Firefox or Safari. Safari versions older than 2023 don
 ## Credits
 
 The dot-map effect, land mask and city coordinate lists come from the "coming soon" page on a Hostinger-hosted site. They were rewritten here without the logo, with the map always on, and with pins, info cards and the visitor location added. If you plan to use this commercially, check whether you're allowed to reuse that page's design and data.
+
+Quiz map data: US states from [us-atlas](https://github.com/topojson/us-atlas) (ISC license, based on US Census Bureau boundaries). Brazil states from [IBGE](https://www.ibge.gov.br/) (Brazilian open government data).

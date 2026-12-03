@@ -1,13 +1,15 @@
 (() => {
-  /* "Find the state": a state name is shown, the player clicks it on a dot map of the US.
-     Shapes come from data/us-states.js (Albers USA, 975x610 space). */
-  const SRC = window.US_STATES, MW = 975, MH = 610;
+  /* "Find the state": a state name is shown, the player clicks it on a dot map.
+     Each page sets window.QUIZ before loading this script:
+       { game: scoreboard id, states: [{ name, path, cx, cy }], width, height: the shapes' coordinate space,
+         small: names that get an offshore click target, targetShift: nudge for that column (map units) } */
+  const Q = window.QUIZ, SRC = Q.states, MW = Q.width, MH = Q.height;
   const COL = { open: '#DDD7FF', hover: '#C9C0FF', first: '#5B3AD0', later: '#7660FF', revealed: '#E3A3EC', wrong: '#C23BD0' };
   const MAX_TRIES = 3, WAVE = 420; /* ms for a state to fill from the click point */
   const PILL_FONT = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /* states too small to click comfortably get an extra target out in the Atlantic, tied to them by a dotted line */
-  const SMALL = ['Vermont', 'New Hampshire', 'Massachusetts', 'Rhode Island', 'Connecticut', 'New Jersey', 'Delaware', 'Maryland'];
+  /* states too small to click comfortably get an extra target in a column right of the map, tied to them by a dotted line */
+  const SMALL = Q.small || [];
   const TGT_R = 12; /* target radius, px */
 
   const cv = document.getElementById('map'), ctx = cv.getContext('2d');
@@ -73,9 +75,9 @@
     for (const s of states) if (!s.dots.length) { const [x, y] = toScreen(s.cx, s.cy); s.dots.push({ x, y, edge: false }); }
     /* offshore targets: a disc of dots per small state, stacked top-to-bottom in the same order as the states,
        with a clear gap between discs however small the map is. Their dots join the state's own, so colours, blinks and waves match. */
-    const small = SMALL.map((n) => states.find((s) => s.name === n)).sort((a, b) => a.cy - b.cy);
+    const small = SMALL.map((n) => states.find((s) => s.name === n)).filter(Boolean).sort((a, b) => a.cy - b.cy);
     const step = Math.max(2 * TGT_R + 14, 24 * sc), tx = ox + MW * sc + TGT_R + 4;
-    const mid = oy + small.reduce((t, s) => t + s.cy, 0) / small.length * sc + 45 * sc;
+    const mid = oy + small.reduce((t, s) => t + s.cy, 0) / small.length * sc + (Q.targetShift || 0) * sc;
     const m = Math.floor(TGT_R / gap);
     leaders = [];
     small.forEach((s, n) => {
@@ -125,7 +127,7 @@
   };
 
   /* scoreboard: api/scores.php on the same server (PHP + MySQL on Hostinger) */
-  const API = 'api/scores.php', GAME = 'us-states', NAME_KEY = 'mapdots:name';
+  const API = 'api/scores.php', GAME = Q.game, NAME_KEY = 'mapdots:name';
   let result = null, savedId = 0;
   const renderRows = (ol, rows) => {
     ol.replaceChildren();

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brazil States Quiz</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <canvas id="map" aria-label="Map of Brazil. Click the state named above."></canvas>
+  <header class="bar">
+    <a class="back" href="index.html">&larr; World map</a>
+    <p class="prompt" aria-live="polite">Find: <strong id="find"></strong> <span id="tries" aria-label="tries left"></span></p>
+    <p class="stats"><span id="progress"></span> <span id="timer">0:00</span></p>
+    <div class="actions">
+      <button type="button" id="skip">Skip</button>
+      <button type="button" id="restart">Restart</button>
+      <button type="button" id="scores-btn" aria-haspopup="dialog">Scores</button>
+    </div>
+  </header>
+  <div id="scores" class="card" role="dialog" aria-labelledby="scores-title" hidden>
+    <button class="c-close" type="button" id="scores-close" aria-label="Close">&times;</button>
+    <h2 id="scores-title">Top 10</h2>
+    <p id="scores-msg" class="save-msg" aria-live="polite"></p>
+    <ol id="scores-list" class="board"></ol>
+  </div>
+  <div id="end" class="card" role="dialog" aria-label="Results" hidden>
+    <h2 id="end-title">Done!</h2>
+    <dl>
+      <dt>First try</dt><dd id="r-first"></dd>
+      <dt>With misses</dt><dd id="r-later"></dd>
+      <dt>Revealed</dt><dd id="r-revealed"></dd>
+      <dt>Time</dt><dd id="r-time"></dd>
+    </dl>
+    <form id="save" class="save">
+      <label for="name">Your name for the scoreboard</label>
+      <div class="save-row">
+        <input id="name" name="name" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="Name">
+        <button type="submit" id="save-btn" class="primary">Save</button>
+      </div>
+      <p id="save-msg" class="save-msg" aria-live="polite"></p>
+    </form>
+    <div id="board-wrap" hidden>
+      <h3>Top 10</h3>
+      <ol id="board" class="board"></ol>
+    </div>
+    <button type="button" id="again" class="primary">Play again</button>
+  </div>
+</main>
+<script src="data/br-states.js"></script>
+<script>
+  window.QUIZ = {
+    game: 'br-states', states: window.BR_STATES.states, width: window.BR_STATES.width, height: window.BR_STATES.height, /* IBGE shapes */
+    small: ['Rio Grande do Norte', 'Paraíba', 'Alagoas', 'Sergipe', 'Distrito Federal', 'Espírito Santo', 'Rio de Janeiro']
+  };
+</script>
+<script src="states.js"></script>
+</body>
+</html>

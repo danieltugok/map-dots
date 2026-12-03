@@ -26,9 +26,10 @@ main{
 .c-close:hover{background:#DDD7FF}
 .c-close:focus-visible{outline:2px solid #5B3AD0;outline-offset:2px}
 
-/* link from the world map to the games */
+/* links from the world map to the games */
+.play-links{position:absolute;top:16px;left:16px;right:16px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
 .play-link{
-  position:absolute;top:16px;left:16px;z-index:2;padding:8px 14px;border-radius:999px;
+  pointer-events:auto;padding:8px 14px;border-radius:999px;
   background:#5B3AD0;color:#FFFFFF;text-decoration:none;
   font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 18px rgba(91,58,208,.25);
 }
