@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>US States Quiz</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <canvas id="map" aria-label="Map of the United States. Click the state named above."></canvas>
+  <header class="bar">
+    <a class="back" href="index.html">&larr; World map</a>
+    <p class="prompt" aria-live="polite">Find: <strong id="find"></strong> <span id="tries" aria-label="tries left"></span></p>
+    <p class="stats"><span id="progress"></span> <span id="timer">0:00</span></p>
+    <div class="actions">
+      <button type="button" id="skip">Skip</button>
+      <button type="button" id="restart">Restart</button>
+    </div>
+  </header>
+  <div id="end" class="card" role="dialog" aria-label="Results" hidden>
+    <h2 id="end-title">Done!</h2>
+    <dl>
+      <dt>First try</dt><dd id="r-first"></dd>
+      <dt>With misses</dt><dd id="r-later"></dd>
+      <dt>Revealed</dt><dd id="r-revealed"></dd>
+      <dt>Time</dt><dd id="r-time"></dd>
+    </dl>
+    <button type="button" id="again" class="primary">Play again</button>
+  </div>
+</main>
+<script src="data/us-states.js"></script>
+<script src="states.js"></script>
+</body>
+</html>

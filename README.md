@@ -42,6 +42,33 @@ Then go to <http://localhost:8000>. Press Ctrl+C to stop the server.
 | `style.css` | Background, colors and card styles |
 | `script.js` | Everything else: the map, animation, labels, pins, mouse effects and location lookup |
 | `favicon.svg` | Tab icon |
+| `states.html`, `states.js` | The US States quiz (see [Games](#games)) |
+| `data/us-states.js` | US state shapes for the quiz (generated, don't edit by hand) |
+| `tools/build-us-states.mjs` | Script that generates `data/us-states.js` |
+
+## Games
+
+### US States: Find the state
+
+Open it with the **Play: US States** button on the world map, or go to `states.html` directly.
+
+1. The bar at the top names a state ("Find: **Ohio**"). Click that state on the dot map.
+2. **Right:** the state fills in violet, spreading out from where you clicked.
+3. **Wrong:** the state you clicked blinks magenta and shows its name. You get 3 tries (the ●●● next to the name).
+4. After 3 misses, the state is revealed in light magenta and the game moves on.
+5. **Skip** sends the current state to the end of the list. **Restart** starts over.
+6. The end card shows how many you got on the first try, how many needed more tries, how many were revealed, and your time.
+
+Borders between states show as a single row of smaller dots. Alaska and Hawaii appear as insets in the lower left.
+
+**Small states:** Vermont, New Hampshire, Massachusetts, Rhode Island, Connecticut, New Jersey, Delaware and Maryland each have an extra click target: a small disc of dots in a column to the right of the map, joined to the state by a faint dotted line. Clicking the disc counts as clicking the state. It fills in, blinks and highlights on hover together with the state. The discs are unlabeled, so they don't give away the answer. The list is `SMALL` at the top of `states.js`.
+
+**Map data:** state shapes come from [us-atlas](https://github.com/topojson/us-atlas) v3.0.1 (`states-albers-10m.json`, ISC license), which is based on US Census Bureau boundaries. To rebuild `data/us-states.js` (no npm packages needed):
+
+```bash
+curl -sSfL https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-albers-10m.json -o /tmp/states-albers-10m.json
+node tools/build-us-states.mjs /tmp/states-albers-10m.json data/us-states.js
+```
 
 ## Customizing
 

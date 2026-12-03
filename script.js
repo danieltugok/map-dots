@@ -360,7 +360,7 @@
   }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { mouse.x = mouse.y = -9999; lock = null; dirty = true; });
   addEventListener('pointerdown', (e) => {
-    if (e.button > 0 || e.target.closest('#card')) return;
+    if (e.button > 0 || e.target.closest('#card, a')) return;
     const f = pinAt(e.clientX, e.clientY);
     if (f) { openCard(f); return; }
     closeCard();
