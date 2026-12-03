@@ -27,6 +27,18 @@
       <dt>Revealed</dt><dd id="r-revealed"></dd>
       <dt>Time</dt><dd id="r-time"></dd>
     </dl>
+    <form id="save" class="save">
+      <label for="name">Your name for the scoreboard</label>
+      <div class="save-row">
+        <input id="name" name="name" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="Name">
+        <button type="submit" id="save-btn" class="primary">Save</button>
+      </div>
+      <p id="save-msg" class="save-msg" aria-live="polite"></p>
+    </form>
+    <div id="board-wrap" hidden>
+      <h3>Top 10</h3>
+      <ol id="board" class="board"></ol>
+    </div>
     <button type="button" id="again" class="primary">Play again</button>
   </div>
 </main>

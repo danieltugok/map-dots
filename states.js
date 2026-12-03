@@ -117,8 +117,53 @@
     $('r-later').textContent = count(2);
     $('r-revealed').textContent = count(3);
     $('r-time').textContent = fmtTime(ended - started);
-    $('end').hidden = false; $('again').focus();
+    result = { first, later: count(2), revealed: count(3), timeMs: Math.round(ended - started) };
+    savedId = 0; $('save-btn').disabled = false; $('save-msg').textContent = '';
+    try { $('name').value = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* storage blocked: just start empty */ }
+    $('end').hidden = false; $('name').focus();
+    loadBoard();
   };
+
+  /* scoreboard: api/scores.php on the same server (PHP + MySQL on Hostinger) */
+  const API = 'api/scores.php', GAME = 'us-states', NAME_KEY = 'mapdots:name';
+  let result = null, savedId = 0;
+  const showBoard = (rows) => {
+    const ol = $('board'); ol.replaceChildren();
+    for (const r of rows) {
+      const li = document.createElement('li'), n = document.createElement('span'), v = document.createElement('span');
+      n.className = 'b-name'; n.textContent = r.name; /* textContent: names are never parsed as HTML */
+      v.className = 'b-score'; v.textContent = r.first + '/' + states.length + ' · ' + fmtTime(r.timeMs);
+      v.title = r.first + ' first try, ' + r.later + ' with misses, ' + r.revealed + ' revealed';
+      if (r.id === savedId) li.className = 'me';
+      li.append(n, v); ol.append(li);
+    }
+    $('board-wrap').hidden = !rows.length;
+  };
+  const loadBoard = async () => {
+    try {
+      const r = await fetch(API + '?game=' + GAME);
+      if (!r.ok) throw new Error(r.status);
+      showBoard((await r.json()).top);
+    } catch (e) { $('board-wrap').hidden = true; $('save-msg').textContent = 'The scoreboard is offline right now.'; }
+  };
+  $('save').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('name').value.trim();
+    if (!result || savedId || !name) { if (!name) $('save-msg').textContent = 'Type a name first.'; return; }
+    $('save-btn').disabled = true; $('save-msg').textContent = 'Saving…';
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: GAME, name, ...result }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not save your score.');
+      savedId = d.id;
+      try { localStorage.setItem(NAME_KEY, name); } catch (err) { /* not remembered, that's fine */ }
+      $('save-msg').textContent = d.rank <= 10 ? 'Saved! You are #' + d.rank + '.' : 'Saved! You are #' + d.rank + ', not in the top 10 yet.';
+      showBoard(d.top);
+    } catch (err) {
+      $('save-btn').disabled = false;
+      $('save-msg').textContent = err instanceof TypeError ? 'Could not reach the scoreboard.' : err.message;
+    }
+  });
 
   const settle = (k, status, x, y, now) => { const s = states[k]; s.status = status; s.t0 = now; s.ox = x; s.oy = y; };
   const next = () => { queue.shift(); tries = 0; if (!queue.length) finish(); updateBar(); };

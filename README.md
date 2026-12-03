@@ -45,6 +45,8 @@ Then go to <http://localhost:8000>. Press Ctrl+C to stop the server.
 | `states.html`, `states.js` | The US States quiz (see [Games](#games)) |
 | `data/us-states.js` | US state shapes for the quiz (generated, don't edit by hand) |
 | `tools/build-us-states.mjs` | Script that generates `data/us-states.js` |
+| `api/scores.php` | Scoreboard API (PHP + MySQL), see [Scoreboard setup](#scoreboard-setup-hostinger) |
+| `api/schema.sql`, `api/config.sample.php` | Database table, and the template for the git-ignored `api/config.php` |
 
 ## Games
 
@@ -62,6 +64,33 @@ Open it with the **Play: US States** button on the world map, or go to `states.h
 Borders between states show as a single row of smaller dots. Alaska and Hawaii appear as insets in the lower left.
 
 **Small states:** Vermont, New Hampshire, Massachusetts, Rhode Island, Connecticut, New Jersey, Delaware and Maryland each have an extra click target: a small disc of dots in a column to the right of the map, joined to the state by a faint dotted line. Clicking the disc counts as clicking the state. It fills in, blinks and highlights on hover together with the state. The discs are unlabeled, so they don't give away the answer. The list is `SMALL` at the top of `states.js`.
+
+**Scoreboard:** when a game ends, players can type a name and save their score. The end card then shows the top 10, with the player's row highlighted. If they're outside the top 10, it shows their rank. Scores are ranked by most first-try answers, then fewest revealed, then fastest time. The name is remembered in the browser for the next game.
+
+#### Scoreboard setup (Hostinger)
+
+Browsers can't talk to MySQL directly, so the page calls a small PHP script, [`api/scores.php`](api/scores.php), on the same site. Hostinger runs PHP out of the box. One-time setup:
+
+1. **Create the database.** In hPanel, go to **Databases → MySQL Databases** and create a database and a user. Note the database name, user name and password.
+2. **Create the table.** Open **phpMyAdmin**, select the new database, open the **SQL** tab and run [`api/schema.sql`](api/schema.sql).
+3. **Add the credentials on the server.** In **File Manager**, inside the deployed site's `api/` folder, create `config.php` as a copy of [`api/config.sample.php`](api/config.sample.php). Fill in the database name, user and password, and a long random `salt`.
+   - `config.php` is listed in `.gitignore`, so it's never committed and never overwritten by a deploy.
+   - After the first automatic deploy, check that the file is still there.
+4. **Push and test.** Push to GitHub so the auto-deploy runs. Then open `https://<your-site>/api/scores.php?game=us-states`. It should return `{"top":[]}`.
+
+`api/.htaccess` blocks web access to `config.php`, `config.sample.php` and `schema.sql`.
+
+**Running locally:** Python's `http.server` can't run PHP. The game still works, but the end card shows "The scoreboard is offline right now". To test saving locally:
+
+1. Install PHP with MySQL support (`sudo apt install php-cli php-mysql`).
+2. In hPanel's **Remote MySQL**, allow your IP address.
+3. Create `api/config.php` pointing to your Hostinger database's remote host name.
+4. Run `php -S localhost:8000` in the project folder.
+
+**Limits to know:**
+- **Scores can be faked.** The browser reports the score, so anyone can send a fake one to the API. The server rejects impossible scores (counts that don't add up to 50, a game under 10 seconds) and allows one save per IP address every 15 seconds. That stops casual abuse, not a determined cheater.
+- **Names aren't moderated.** To remove a row, use phpMyAdmin.
+- **IP addresses are stored as salted hashes,** only for the rate limit.
 
 **Map data:** state shapes come from [us-atlas](https://github.com/topojson/us-atlas) v3.0.1 (`states-albers-10m.json`, ISC license), which is based on US Census Bureau boundaries. To rebuild `data/us-states.js` (no npm packages needed):
 

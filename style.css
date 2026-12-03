@@ -62,3 +62,26 @@ main{
 .card .primary:hover{background:#7660FF}
 #end{left:50%;top:50%;transform:translate(-50%,-50%);width:280px;z-index:3}
 @media (max-width:560px){.bar .prompt{order:-1;flex-basis:100%}.bar .prompt strong{font-size:18px}}
+
+/* scoreboard on the game's end card */
+#end{width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+.save{margin-top:14px}
+.save label{display:block;color:#6B6E80;margin-bottom:6px}
+.save-row{display:flex;gap:8px}
+.save input{
+  flex:1;min-width:0;padding:8px 12px;border:1px solid #DDD7FF;border-radius:999px;
+  font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1D1E20;background:#FBFBFF;
+}
+.save input:focus{outline:2px solid #5B3AD0;outline-offset:1px;border-color:transparent}
+.card .save-row .primary{margin:0;width:auto;padding:8px 16px}
+.card .primary:disabled{opacity:.5;cursor:default}
+.save-msg{margin:6px 0 0;min-height:1.3em;font-size:12px;color:#5B3AD0}
+#board-wrap h3{margin:12px 0 6px;font-size:13px;color:#6B6E80;font-weight:600}
+.board{margin:0;padding:0;list-style:none;counter-reset:rank}
+.board li{
+  counter-increment:rank;display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-radius:8px;
+}
+.board li::before{content:counter(rank);width:1.4em;color:#6B6E80;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.board li.me{background:#EFEBFF;color:#5B3AD0;font-weight:600}
+.board .b-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .b-score{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
