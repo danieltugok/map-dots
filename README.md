@@ -150,6 +150,21 @@ node tools/build-world.mjs /tmp/countries-50m.json data
 
 If a region's country count changes, update the matching number in `GAMES` in `api/scores.php` (the build prints them).
 
+## Versioning
+
+The version is set in one place, [`version.js`](version.js). Every page loads that file, shows the version in the bottom-left corner and logs it to the console (`Map Dots v1.0.0`). Releases are tagged in git as `vX.Y.Z`.
+
+To release, run one of these, then push with the tags:
+
+```bash
+node tools/bump-version.mjs patch   # fixes:                       1.2.3 -> 1.2.4
+node tools/bump-version.mjs minor   # new features (game, region): 1.2.3 -> 1.3.0
+node tools/bump-version.mjs major   # big changes:                 1.2.3 -> 2.0.0
+git push --follow-tags
+```
+
+Like `npm version`, the script updates `version.js`, commits only that file ("Release vX.Y.Z") and tags the commit.
+
 ## Customizing
 
 All of these are at the top of `script.js`:
