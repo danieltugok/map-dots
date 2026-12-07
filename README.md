@@ -165,6 +165,14 @@ git push --follow-tags
 
 Like `npm version`, the script updates `version.js`, commits only that file ("Release vX.Y.Z") and tags the commit.
 
+## Install as an app (PWA)
+
+The site can be installed on a phone or desktop ("Add to Home Screen", or the install icon in Chrome's address bar). The pieces:
+
+- [`manifest.json`](manifest.json) and [`icons/`](icons/) hold the app's name, colours and icons. The icons were rendered from `favicon.svg`. Every page links the manifest.
+- [`sw.js`](sw.js) is the service worker, registered from `version.js`. It always tries the network first, so a deploy shows up on the next visit. It also saves each page and file it loads, and uses those copies when you're offline. Only pages and regions you've opened while online work offline. The scoreboard (`api/`) is never cached.
+- [`.htaccess`](.htaccess) tells browsers to re-check HTML, CSS and JS on every visit, so a new page is never paired with an old cached stylesheet.
+
 ## Customizing
 
 All of these are at the top of `script.js`:

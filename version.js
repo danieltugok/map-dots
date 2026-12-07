@@ -8,3 +8,5 @@ document.addEventListener('DOMContentLoaded', () => {
   f.className = 'version'; f.textContent = 'v' + window.APP_VERSION;
   document.body.append(f);
 });
+/* installable app + offline (service workers need https or localhost) */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');

@@ -1,0 +1,14 @@
+{
+  "name": "Map Dots",
+  "short_name": "Map Dots",
+  "description": "A dot-grid world map and find-the-state/country quiz games.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EFEBFF",
+  "theme_color": "#EFEBFF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
