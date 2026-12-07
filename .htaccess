@@ -1,0 +1,7 @@
+# Make browsers re-check pages and scripts on every visit (a cheap 304 when unchanged),
+# so a deploy never mixes new HTML with a stale cached style.css or script.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|css|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
