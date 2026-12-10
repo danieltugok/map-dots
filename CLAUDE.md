@@ -18,7 +18,7 @@ node --check states.js         # syntax-check a script
 - Opening the HTML files directly from disk works for the map and the games, but not the scoreboard.
 - There is no test suite or linter in the repo. Changes have been verified by driving headless Chromium over the DevTools protocol and playing full games through the `QUIZ.inspect` hook (see below).
 
-Release: `node tools/bump-version.mjs patch|minor|major`, then `git push --follow-tags`. The version lives only in `version.js` (`window.APP_VERSION`), which every page loads; it shows in the bottom-left footer and the console. The script commits only `version.js` and tags `vX.Y.Z`, so commit other work first.
+Release: `node tools/bump-version.mjs patch|minor|major`, then `git push --follow-tags`. The version lives only in `version.js` (`window.APP_VERSION`), which every page loads; it shows in the bottom-left footer and the console. The script also rewrites the `?v=X.Y.Z` cache-buster on the CSS/JS links in every `*.html` (a phone kept a stale `style.css` through the browser cache, service worker and CDN until this), and commits only `version.js` plus the pages, tagged `vX.Y.Z`, so commit other work first. Release after any CSS/JS change.
 
 Regenerate map data (dependency-free Node scripts; the exact `curl` source URLs are in each script's header comment and in README.md):
 

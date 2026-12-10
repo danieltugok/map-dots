@@ -163,7 +163,7 @@ node tools/bump-version.mjs major   # big changes:                 1.2.3 -> 2.0.
 git push --follow-tags
 ```
 
-Like `npm version`, the script updates `version.js`, commits only that file ("Release vX.Y.Z") and tags the commit.
+Like `npm version`, the script updates `version.js` and tags the commit ("Release vX.Y.Z"). It also updates the `?v=X.Y.Z` on the `style.css`, `version.js`, `script.js` and `states.js` links in every page. Each release then loads those files from new URLs, so no cache (the browser, an installed app, Hostinger's CDN) can serve an old copy. The release commit holds only `version.js` and the HTML pages, so commit other work first. **Release after any change to CSS or JS**, or phones may keep the old files.
 
 ## Install as an app (PWA)
 
