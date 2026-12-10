@@ -11,7 +11,8 @@ self.addEventListener('fetch', e => {
   /* scores must be live, and other sites (the location lookup) are not ours to cache */
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   e.respondWith(
-    fetch(e.request).then(res => {
+    /* no-cache: always ask the server (a cheap 304), never trust a copy the browser saved before .htaccess existed */
+    fetch(e.request, { cache: 'no-cache' }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request).then(r => r || Response.error()))
